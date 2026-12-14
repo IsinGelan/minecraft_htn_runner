@@ -1,26 +1,17 @@
 
 import vec3 from "vec3"
-import { unloaded_biome_name, version, master_player_name } from "./constants.ts"
+import { unloaded_biome_name, version } from "./constants.ts"
 
 import mineflayer from "mineflayer"
 import type { Bot } from "mineflayer";
 import { pathfinder } from "mineflayer-pathfinder"
-import { Movements } from 'mineflayer-pathfinder'
-// import mf_pathfinder from "mineflayer-pathfinder"
-// const { GoalNear } = mf_pathfinder.goals
-import prismarineRecipe from 'prismarine-recipe'
-import mcd from "minecraft-data"
-const mcData = mcd(version)
-const { Recipe } = prismarineRecipe(mcData)
 
-import { highest_collidable_blockpos, biome_display_name, chunk_biome, biome_name, read_config } from "./helpers.ts"
+import { highest_collidable_blockpos, chunk_biome, biome_name, read_config } from "./helpers.ts"
 import { chunk_likelihoods } from "./extra/block_stats.ts"
-import { TaskHandler } from "./tasks/task_handler.ts"
 import { ChunkStatisticTask } from "./tasks/statistic_task.ts"
 import { SearchTask } from "./tasks/search_task.ts"
 import { TpTask } from "./tasks/tp_task.ts"
-import { cheat_give, id_to_planner_name, look_at_found_block, planner_name_to_id, short_name } from "./runner/action_helpers.ts"
-import { ACTION_RECIPE, recipe_ingredients } from "./runner/crafting.ts"
+import { short_name } from "./runner/action_helpers.ts"
 import { CustomBot } from "./runner/custom_bot.ts"
 
 
@@ -61,10 +52,6 @@ async function exit() {
     process.exit(0);
 }
 
-bo.once('spawn', () => {
-    bo.pathfinder.setMovements(new Movements(bo))
-})
-
 bo.on("spawn", () => {
     console.log("Bot spawned")
     bo.chat("Hello, I am a bot!")
@@ -75,7 +62,6 @@ bo.on("chunkColumnLoad", async (pos: any) => {
     let biome = chunk_biome(bo, [cx, cy])
     
     if (biome_name(biome) == unloaded_biome_name) return;
-    // console.log(`chunk col [${cx}, ${cy}]: ${biome_display_name(biome)}`)
 
     if (task_handler.has_task("search_task")){
         let search_task = task_handler.get_task("search_task") as SearchTask
@@ -96,8 +82,6 @@ bo.on("chat", async (username: string, message: string) => {
         bo.chat("Coming, " + username + "!")
         const follow_player = bo.players[username]
         const player_pos = follow_player.entity.position
-        // bot.pathfinder.setMovements(defaultMove)
-        // bot.pathfinder.setGoal(new GoalNear(player_pos.x, player_pos.y, player_pos.z, 1))
         bot.travel_planner.set_goal([player_pos.x, player_pos.z])
     }
 
