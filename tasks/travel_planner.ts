@@ -1,5 +1,4 @@
 
-import type { Bot } from "mineflayer"
 import mf_pathfinder from "mineflayer-pathfinder"
 const { GoalNearXZ } = mf_pathfinder.goals
 import { Movements } from 'mineflayer-pathfinder'
@@ -17,6 +16,8 @@ type UpdateAction = "init" | "keep_going" | "new_goal" | "new_section_goal" | "r
 export class TravelPlanner extends Task {
     public bot: CustomBot
 
+    private movements: Movements
+
     private current_section_goal: [number, number] | null
     private current_goal: [number, number] | null
     private next_goal_callback: (() => [number, number]) | null
@@ -26,12 +27,16 @@ export class TravelPlanner extends Task {
     private previous_position: [number, number] | null // null only when bot not spawned yet
 
     public settings: {
-        swim: boolean,
+        swim: boolean
+    } = {
+        swim: true
     }
     
     constructor(bot: CustomBot, handler: TaskHandler, info: boolean = false) {
         super(bot, handler, info)
         this.bot = bot
+
+        this.configure_movements()
 
         this.current_goal = null
         this.current_section_goal = null
@@ -42,7 +47,13 @@ export class TravelPlanner extends Task {
         this.previous_position = vec3_to_xz(this.bot.bot.entity.position)
         this.chat_info = false
     }
+    private configure_movements() {
+        this.movements = new Movements(this.bot.bot)
+        this.bot.bot.pathfinder.setMovements(this.movements)
+        
+    }
 
+    // -----------------
     async start() {
         this.set_recurrent_interval(1)
     }
@@ -66,10 +77,6 @@ export class TravelPlanner extends Task {
 
         if (this.current_goal && action == "keep_going") {
             this.do_not_get_stuck()
-        }
-
-        if (this.bot.in_deep_water()) {
-            this.bot.bot.chat("I am in deep water! Help!")
         }
         
         this.previous_action = action

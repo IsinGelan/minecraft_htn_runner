@@ -177,14 +177,6 @@ export function* closest_positions(reference: [number, number, number]) {
     }
 }
 
-// export function block_in_front(bot: Bot, reference: Vec3): Vec3 {
-//     // returns block position in front of reference from the bot's position
-//     let bot_pos = bot.entity.position
-//     let direction = reference.minus(bot_pos).normalize()
-//     let block_pos = bot_pos.plus(direction)
-//     return vec3(Math.floor(block_pos.x), Math.floor(block_pos.y), Math.floor(block_pos.z))
-// }
-
 export const directions: { [key: string]: Vec3 } = {
     top: new Vec3(0, 1, 0),
     bottom: new Vec3(0, -1, 0),
