@@ -8,6 +8,7 @@ import { replan_distance, section_length, reached_distance } from "../constants.
 import { Task } from "./task_handler.ts"
 import type { TaskHandler } from "./task_handler.ts"
 import type { CustomBot } from "../runner/custom_bot.ts"
+import { SwimmingMovements } from "./swimming_movements.ts"
 
 type UpdateAction = "init" | "keep_going" | "new_goal" | "new_section_goal" | "recompute_section_goal" | "done"
 
@@ -77,6 +78,15 @@ export class TravelPlanner extends Task {
 
         if (this.current_goal && action == "keep_going") {
             this.do_not_get_stuck()
+        }
+
+        if (this.current_goal &&this.bot.in_deep_water()) {
+            this.bot.bot.chat("I am in deep water! Swimming is helpful!")
+            // this.bot.bot.setControlState("sneak", true)
+            // this.bot.bot.setControlState("sprint", true)
+            // this.bot.bot.setControlState("forward", true)
+            this.movements = new SwimmingMovements(this.bot.bot)
+            this.bot.bot.pathfinder.setMovements(this.movements)
         }
         
         this.previous_action = action
