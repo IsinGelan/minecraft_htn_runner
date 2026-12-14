@@ -65,6 +65,7 @@ export class SearchTask extends FinishableTask {
 
         this.target_block_type = short_name(target_block_type)
         this.target_block_id = planner_name_to_id(target_block_type)
+
         this.bot.bot.chat(`The ID is ${this.target_block_id}`)
         if (this.target_block_id === -1) throw new Error(`Invalid target block type: ${target_block_type}`)
         //block_id(this.bot.bot, this.target_block_type)

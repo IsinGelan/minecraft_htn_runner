@@ -5,7 +5,8 @@ import mf_pathfinder from "mineflayer-pathfinder"
 const { GoalFollow } = mf_pathfinder.goals
 
 // import type {Bot} from "mineflayer"
-import { ACTION_RECIPE } from "./crafting.ts"
+import { get_recipe } from "./crafting.ts"
+import { PlanExecutionError } from "./execution_errors.ts"
 import { closest_placing_positions, goto_item, look_at_found_block, look_at_found_entity, place_block_feedback, planner_name_to_id, short_name } from "./action_helpers.ts"
 import { plan_path } from "../constants.ts"
 import { CustomBot } from "./custom_bot.ts"
@@ -28,15 +29,25 @@ export async function mine_block_directly(bot: CustomBot, btype: string, tool: s
     if (block === null) {
         bot.bot.chat(`Block not found: ${btype}`)
         return}
-    if (tool !== "i_air") {
-        let tool_id = planner_name_to_id(tool)
-        if (!bot.bot.inventory.items().find((item) => item.type === tool_id)) {
-            bot.bot.chat(`Tool not in inventory: ${tool}`)
-            return
+        if (tool !== "i_air") {
+            let tool_id = planner_name_to_id(tool)
+            if (!bot.bot.inventory.items().find((item) => item.type === tool_id)) {
+                bot.bot.chat(`Tool not in inventory: ${tool}`)
+                return
+            }
+            bot.bot.equip(tool_id, "hand")
         }
-        bot.bot.equip(tool_id, "hand")
-    }
+        
+    let res_num_before = bot.item_number(res_item)
     await bot.bot.dig(block)
+    await bot.bot.waitForTicks(2)
+    let res_num_after = bot.item_number(res_item)
+
+    if (res_num_after == res_num_before) {
+        // if not directly picked up item
+        console.log("GOING TO ITEM")
+        await goto_item(bot.bot, res_item)
+    }
 }
 
 // action reap-block(btype: Block, tool: Tool, res_item: Item)
@@ -46,7 +57,7 @@ export function reap_block(bot: CustomBot, btype: string, tool: string, res_item
 export async function place_block(bot: CustomBot, btype: string, item: string){
     bot.bot.chat(`Placing block ${btype} using item ${item}`)
     let item_id = planner_name_to_id(item)
-    if (!bot.bot.inventory.items().find((item) => item.type === item_id)) {
+    if (bot.item_number(item) === 0) {
         bot.bot.chat(`Item to place down not in inventory: ${item}`)
         return
     }
@@ -61,7 +72,7 @@ export async function place_block(bot: CustomBot, btype: string, item: string){
 
 // action find-block-in-dim(btype: Block, dim: Dim)
 export async function find_block_in_dim(bot: CustomBot, btype: string, dim: string){
-    let search_task = new SearchTask(bot.bot, bot.task_handler, bot.travel_planner, btype, false)
+    let search_task = new SearchTask(bot, bot.task_handler, bot.travel_planner, btype, false)
     bot.task_handler.add_task("search_task", search_task)
     await search_task.run()
 }
@@ -157,18 +168,17 @@ export async function pickup_item(bot: CustomBot, item: string){
 }
 
 // action recipe_...(i0: Item, ...)
-export async function recipe(bot: CustomBot, recipe_name: string, items: string[]){
-    let rec = ACTION_RECIPE.get(recipe_name)
+export async function recipe(bot: CustomBot, recipe_name: string, items: string[] = null){
+    let rec = get_recipe(recipe_name, items)
     if (rec === undefined || rec === null) {
-        bot.bot.chat(`Recipe not implemented by mineflayer: ${recipe_name}`)
-        return
+        throw new PlanExecutionError(`No recipe found for ${recipe_name} with items ${items}!`)
     }
     bot.bot.chat(`Crafting recipe ${recipe_name} requires: ${rec.requiresTable ? "crafting table" : "no crafting table"}`)
     if (rec.requiresTable) {
         let crafting_table = look_at_found_block(bot.bot, "b_crafting_table")
-        bot.bot.craft(rec as any, 1, crafting_table)
+        await bot.bot.craft(rec as any, 1, crafting_table)
     } else {
-        bot.bot.craft(rec as any, 1, null)
+        await bot.bot.craft(rec as any, 1, null)
     }
 }
 
@@ -194,7 +204,7 @@ export class TaskCall {
 
 // export const TASK_CALL_FUNCTION
 export async function run_task_call(bot: CustomBot, task_call: TaskCall){
-    bot.bot.chat(`Running task: ${task_call.to_string()}`)
+    // bot.bot.chat(`Running task: ${task_call.to_string()}`)
     switch(task_call.task_name) {
         case "dono":
             dono(bot);

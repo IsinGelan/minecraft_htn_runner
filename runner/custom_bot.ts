@@ -4,6 +4,8 @@ import { TaskHandler } from "../tasks/task_handler.ts"
 import { TravelPlanner } from "../tasks/travel_planner.ts";
 import { import_plan, run_task_call, TaskCall } from "./actions.ts";
 import { split_once } from "../helpers.ts";
+import { PlanExecutionError } from "./execution_errors.ts"
+import { planner_name_to_id } from "./action_helpers.ts";
 
 export class CustomBot {
     bot: Bot;
@@ -47,9 +49,19 @@ export class CustomBot {
     }
 
     async run_plan(plan: TaskCall[]) {
-        for (const taskcall of plan) {
-            this.bot.chat(`Executing task: ${taskcall.to_string()}`)
-            await run_task_call(this, taskcall);
+        try {
+            for (const taskcall of plan) {
+                this.bot.chat(`* ${taskcall.to_string()}`)
+                await run_task_call(this, taskcall);
+            }
+        } catch (error) {
+            if (error instanceof PlanExecutionError) {
+                this.bot.chat(">> Plan Execution failed with error:")
+                this.bot.chat(error.message)
+            }
+            else {
+                throw error
+            }
         }
     }
 
@@ -68,6 +80,13 @@ export class CustomBot {
     }
 
     // extra -----------------
+    item_number(item: string): number {
+        let item_id = planner_name_to_id(item)
+        let it = this.bot.inventory.items().find((item) => item.type === item_id)
+        if (!it) return 0;
+        return it.count
+    }
+
     in_deep_water(): boolean {
         let feetpos = this.bot.entity.position
         let feetblock = this.bot.blockAt(feetpos)

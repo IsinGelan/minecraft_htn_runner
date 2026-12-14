@@ -149,9 +149,9 @@ function ring_inverse_cantor(z: number): [number, number] {
 
 function ring(z: number, r: number): [number, number] {
     if (r === 0) return [0, 0]
-    let quarter = Math.floor(z / (r * 4))
-    let qx = z - quarter * r
-    let qy = r - qx
+    let quarter = Math.floor(z / r)
+    let qy = z % r
+    let qx = r - qy
     switch (quarter) {
         case 0: return [qx, qy]
         case 1: return [-qy, qx]
@@ -164,12 +164,19 @@ export function* closest_positions(reference: [number, number, number]) {
     let [x0, y0, z0] = reference
     // yield [x0, y0, z0]
     // yield [x0, y0 + 1, z0]
-    for (let shell = 1; shell < 100; shell++) {
-        let levels = shell * 2 + 1
-        for (let level = 0; level < levels; level++) {
-            let y = y0 + level - shell
-            let r = shell - Math.abs(level - shell)
+    for (let shell = 0; shell < 100; shell++) {
+        for (let level = -shell; level <= shell; level++) {
+            let y = y0 + level
+            // ring radius
+            let r = shell - Math.abs(level)
+            // console.log("s", shell, "l", level, "r", r)
+            if (r === 0) {
+                // one point for r=0
+                yield [x0, y, z0];
+                continue
+            }
             for (let z = 0; z < r * 4; z++) {
+                // r*4 for r>1
                 let [dx, dz] = ring(z, r)
                 yield [x0 + dx, y, z0 + dz]
             }

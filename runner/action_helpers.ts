@@ -10,6 +10,7 @@ import mf_pathfinder from "mineflayer-pathfinder"
 const { GoalNear } = mf_pathfinder.goals
 const mcData = mcd(version)
 
+import { PlanExecutionError } from "./execution_errors.ts"
 import { block_faces_towards_bot, closest_positions } from "../helpers.ts"
 
 export function split_once(str: string, delimiter: string): [string, string] {
@@ -45,7 +46,7 @@ export function short_name(planner_name: string): string {
     return name
 }
 
-export const id_to_planner_name = new Map<number, string>(
+export const ID_TO_PLANNER_NAME = new Map<number, string>(
     Object.entries(mcData.itemsByName).map((name, id) => [id+1, `i_${name[0]}`])
 )
 
@@ -54,7 +55,7 @@ export function look_at_found_block(bot: Bot, btype: string): Block {
     let block_id = planner_name_to_id(btype)
     let block = bot.findBlock({
         matching: block_id,
-        maxDistance: 3,
+        maxDistance: 4,
     })
     if (block === null) {
         throw new Error(`Expected ${btype} not found within 3 blocks`)
@@ -82,26 +83,32 @@ export function cheat_give(bot: Bot, item_name: string, count: number) {
     bot.chat(`/give ${bot.username} minecraft:${bare_name} ${count}`)
 }
 
-export async function goto_item(bot: Bot, itemName: string, maxDistance = 16): Promise<boolean> {
-    const target = bot.nearestEntity(entity => { if (entity.name !== 'item') return false
+export async function goto_item(bot: Bot, item_name: string, maxDistance = 16): Promise<boolean> {
+    const mc_item_name = short_name(item_name);
+
+    const target = bot.nearestEntity(entity => {
+        if (entity.name !== 'item') return false
         const item = entity.getDroppedItem()
-        if (!item || item.name !== itemName) return false
+        if (!item || item.name !== mc_item_name) return false
         return (entity.position.distanceTo(bot.entity.position) <= maxDistance)
     })
-    if (!target) { return false }
+    if (!target) { 
+        throw new PlanExecutionError(`Could not find item ${item_name}!`);
+        // return false
+    }
 
     try {
         await bot.pathfinder.goto(
             new GoalNear( target.position.x, target.position.y, target.position.z, 1 ) )
         return true
     } catch (error) {
-        console.error(`Could not reach ${itemName}:, ${error}`)
+        console.error(`Could not reach ${item_name}:, ${error}`)
         return false
     }
 }
 
 
-export function* closest_placing_positions(bot: Bot): Generator<[Vec3, Vec3] | null> {
+export function* closest_placing_positions(bot: Bot): Generator<[Vec3, Vec3]> {
     // bot.chat("Finding closest placing positions...")
     const playerPos = bot.entity.position
     const playerX = Math.floor(playerPos.x)
@@ -111,6 +118,7 @@ export function* closest_placing_positions(bot: Bot): Generator<[Vec3, Vec3] | n
     for (let [x, y, z] of closest_positions([playerX, playerY, playerZ])) {
         console.log(`Checking position: ${x}, ${y}, ${z}`)
         if (Math.abs(playerY - y) > 3) break;
+
         let blockpos = vec3(x, y, z)
         if (!bot.canSeeBlock(bot.blockAt(blockpos))) continue;
         if (bot.blockAt(blockpos)?.boundingBox !== "block") continue;
@@ -118,6 +126,10 @@ export function* closest_placing_positions(bot: Bot): Generator<[Vec3, Vec3] | n
         // console.log(`Block in front: ${blockpos_between}`)
         for (let face of block_faces_towards_bot(bot, bot.blockAt(blockpos))) {
             let blockpos_between = blockpos.plus(face)
+            if (blockpos_between.x == playerX && blockpos_between.y == playerY && blockpos_between.z == playerZ) {
+                bot.chat("Shouldn't check myself!")
+                continue
+            }
             if (bot.blockAt(blockpos_between)?.boundingBox === "block") {
                 console.log(": solid in front"); continue
             };
@@ -127,7 +139,6 @@ export function* closest_placing_positions(bot: Bot): Generator<[Vec3, Vec3] | n
         // check for entity in the way?
         // let visible_side = blockpos_between.minus(blockpos)
     }
-    return null
 }
 
 
@@ -147,3 +158,8 @@ export async function place_block_feedback(bot: Bot, blockpos: Vec3, visible_sid
 }
 
 // ===============================
+
+// let clopi = closest_positions([0,0,0])
+// for (let i = 0; i < 40; i++) {
+//     console.log(clopi.next().value)
+// }
